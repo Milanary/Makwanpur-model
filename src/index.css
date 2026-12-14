@@ -1,12 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700;800&display=swap');
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
 :root {
-  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color-scheme: light dark;
+  color-scheme: light;
   background-color: #f8fafc;
+}
+
+.font-black, [class*="font-black"] {
+  font-weight: 600 !important;
+}
+.font-extrabold, [class*="font-extrabold"] {
+  font-weight: 600 !important;
+}
+.font-bold, [class*="font-bold"] {
+  font-weight: 500 !important;
+}
+
+.text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800, .text-slate-900 {
+  color: #000000 !important;
+}
+
+.bg-slate-900 .text-slate-300,
+.bg-slate-900 .text-slate-400,
+.bg-slate-900 .text-slate-200,
+.bg-slate-800 .text-slate-300,
+.bg-slate-800 .text-slate-400,
+.bg-slate-800 .text-slate-200 {
+  color: inherit !important;
 }
 
 body {
@@ -38,7 +62,6 @@ body {
   display: none;
 }
 
-/* Custom Marker Styling */
 .custom-marker {
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);

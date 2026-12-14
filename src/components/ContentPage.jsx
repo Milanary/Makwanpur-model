@@ -1,84 +1,147 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  FileText, Play, ChevronLeft, Download, Share2, 
-  Bookmark, Clock, Eye, MessageSquare, ThumbsUp 
-} from 'lucide-react';
+import { Play, ChevronLeft, FileText, Download } from 'lucide-react';
+import { fetchContent, fileUrl } from '../utils/api';
 
 const ContentPage = ({ category, onBack }) => {
   const [selectedVideo, setSelectedVideo] = useState(null);
+  const [selectedGallery, setSelectedGallery] = useState(null);
+  const [activeLightboxImage, setActiveLightboxImage] = useState(null);
+  const [resources, setResources] = useState([]);
 
-  const MOCK_VIDEOS = [
-    { 
-      id: 1, 
-      title: `Introduction to ${category} Care`, 
-      thumbnail: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?q=80&w=800&auto=format&fit=crop',
-      duration: '12:45',
-      views: '1.2k',
-      date: '2 days ago',
-      description: `This comprehensive guide covers the foundational principles of ${category} support within the Community Based Palliative Care model. We explore the initial assessment phase and the key psychological milestones for effective intervention.`
-    },
-    { 
-      id: 2, 
-      title: `Advanced Protocols for ${category} Engagement`, 
-      thumbnail: 'https://images.unsplash.com/photo-1584515933487-779824d29309?q=80&w=800&auto=format&fit=crop',
-      duration: '18:20',
-      views: '850',
-      date: '1 week ago',
-      description: `Building on the introductory course, this module dives into complex case management and multi-disciplinary coordination strategies for ${category} care.`
-    },
-    { 
-      id: 3, 
-      title: `Community Resource Integration`, 
-      thumbnail: 'https://images.unsplash.com/photo-1581056399748-184513685e86?q=80&w=800&auto=format&fit=crop',
-      duration: '09:15',
-      views: '2.4k',
-      date: '3 weeks ago',
-      description: `Learn how to leverage local community resources and volunteer networks to enhance the support system for the ${category} category.`
-    },
-    { 
-      id: 4, 
-      title: `Safety & Risk Mitigation`, 
-      thumbnail: 'https://images.unsplash.com/photo-1581594693702-fbdc51b2763b?q=80&w=800&auto=format&fit=crop',
-      duration: '15:30',
-      views: '1.1k',
-      date: '1 month ago',
-      description: `Essential safety protocols and risk assessment training for field officers and volunteers working with the ${category} group.`
+  useEffect(() => {
+    if (category) {
+      fetchContent(category.id)
+        .then(data => setResources(data || []))
+        .catch(e => console.error("Failed to load resources", e));
+      setSelectedVideo(null);
+      setSelectedGallery(null);
+      setActiveLightboxImage(null);
     }
-  ];
+  }, [category]);
+
+  useEffect(() => {
+    setActiveLightboxImage(null);
+  }, [selectedGallery]);
+
+  const videos = resources.filter(r => r.type === 'video' || !r.type);
+  const documents = resources.filter(r => r.type === 'document');
+  const galleries = resources.filter(r => r.type === 'gallery');
+
+  const getGalleryImages = (gallery) => {
+    try {
+      const urls = JSON.parse(gallery.file_url);
+      return Array.isArray(urls) ? urls : [];
+    } catch {
+      return [];
+    }
+  };
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       className="flex-grow h-full bg-white overflow-y-auto"
     >
-      {/* Navigation Header - Fixed at top */}
       <div className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-100 p-6 px-12 flex items-center justify-between">
-        <button 
+        <button
           onClick={onBack}
           className="flex items-center gap-2 text-slate-400 hover:text-sky-600 transition-colors group"
         >
           <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 group-hover:border-sky-100 transition-all">
             <ChevronLeft size={20} />
           </div>
-          <span className="text-sm font-black uppercase tracking-widest">Back to Map</span>
+          <span className="text-sm font-black uppercase tracking-widest font-sans">Back to Map</span>
         </button>
-
-        <div className="flex items-center gap-6">
-          <div className="flex flex-col items-end">
-            <span className="text-[10px] font-black text-sky-500 uppercase tracking-widest">{category} Suite</span>
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Makwanpur Model</span>
-          </div>
+        <div>
+          <span className="text-xs font-black text-indigo-500 uppercase tracking-widest">{category.title}</span>
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto p-12">
-        
-        {/* VIEW 1: VIDEO PLAYER (When a video is selected) */}
         <AnimatePresence mode="wait">
-          {selectedVideo ? (
-            <motion.div 
+          {selectedGallery ? (
+            (() => {
+              const imgs = getGalleryImages(selectedGallery);
+              return (
+                <motion.div
+                  key="gallery-viewer"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  className="space-y-12 animate-fade-in"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-50 pb-6">
+                    <button
+                      onClick={() => setSelectedGallery(null)}
+                      className="flex items-center gap-2 text-slate-400 hover:text-sky-600 transition-colors group"
+                    >
+                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 group-hover:border-sky-100 transition-all">
+                        <ChevronLeft size={20} />
+                      </div>
+                      <span className="text-sm font-black uppercase tracking-widest font-sans">Return to Library</span>
+                    </button>
+                    <div>
+                      <span className="text-xs font-black text-rose-500 uppercase tracking-widest font-sans">Album / {imgs.length} Photos</span>
+                    </div>
+                  </div>
+
+                  <section className="bg-slate-50 rounded-[40px] p-10 border border-slate-100 flex flex-col items-start gap-4">
+                    <h1 className="text-4xl font-black text-slate-900 tracking-tighter leading-none font-display">
+                      {selectedGallery.title}
+                    </h1>
+                    <p className="text-slate-500 font-medium leading-relaxed max-w-2xl font-sans font-semibold">
+                      {selectedGallery.description || 'No description provided.'}
+                    </p>
+                  </section>
+
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                    {imgs.map((imgUrl, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => setActiveLightboxImage(imgUrl)}
+                        className="group aspect-square bg-slate-100 rounded-[32px] overflow-hidden shadow-sm hover:shadow-xl hover:scale-[1.02] active:scale-95 transition-all duration-300 border border-slate-200/60 cursor-zoom-in relative"
+                      >
+                        <img
+                          src={fileUrl(imgUrl)}
+                          alt={`${selectedGallery.title} - ${idx + 1}`}
+                          className="w-full h-full object-cover select-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <AnimatePresence>
+                    {activeLightboxImage && (
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => setActiveLightboxImage(null)}
+                        className="fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-6 cursor-zoom-out"
+                      >
+                        <button
+                          onClick={() => setActiveLightboxImage(null)}
+                          className="absolute top-6 right-6 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white text-lg font-bold transition-all shadow-lg backdrop-blur-sm"
+                        >
+                          ✕
+                        </button>
+                        <motion.img
+                          initial={{ scale: 0.95 }}
+                          animate={{ scale: 1 }}
+                          exit={{ scale: 0.95 }}
+                          src={fileUrl(activeLightboxImage)}
+                          alt="Lightbox"
+                          className="max-w-full max-h-full object-contain rounded-2xl shadow-2xl"
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              );
+            })()
+          ) : selectedVideo ? (
+            <motion.div
               key="player"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -86,40 +149,18 @@ const ContentPage = ({ category, onBack }) => {
               className="grid grid-cols-1 lg:grid-cols-3 gap-12"
             >
               <div className="lg:col-span-2 space-y-8">
-                {/* Main Player Area */}
-                <div className="aspect-video bg-black rounded-[40px] overflow-hidden shadow-2xl relative group">
-                  <img 
-                    src={selectedVideo.thumbnail} 
-                    className="w-full h-full object-cover opacity-60" 
-                    alt="Player Backdrop"
+                <div className="aspect-video bg-black rounded-[40px] overflow-hidden shadow-2xl relative">
+                  <video
+                    src={fileUrl(selectedVideo.file_url)}
+                    controls
+                    autoPlay
+                    className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <button className="w-24 h-24 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-2xl shadow-sky-500/40 hover:scale-110 transition-transform">
-                      <Play size={40} className="fill-white ml-2" />
-                    </button>
-                  </div>
-                  {/* Mock Controls */}
-                  <div className="absolute bottom-0 left-0 right-0 p-8 bg-gradient-to-t from-black/80 to-transparent">
-                    <div className="h-1 w-full bg-white/20 rounded-full mb-6">
-                       <div className="h-full w-1/3 bg-sky-500 rounded-full" />
-                    </div>
-                    <div className="flex items-center justify-between text-white text-xs font-black uppercase tracking-widest">
-                       <span>{selectedVideo.duration} / Total Time</span>
-                       <div className="flex gap-4">
-                          <span>CC</span>
-                          <span>HD</span>
-                          <span>FULLSCREEN</span>
-                       </div>
-                    </div>
-                  </div>
                 </div>
-
-                {/* Video Info Section */}
                 <div className="bg-white rounded-[40px] p-10 border border-slate-100 shadow-sm">
                   <h1 className="text-3xl font-black text-slate-900 tracking-tighter mb-8 border-b border-slate-50 pb-8">
                     {selectedVideo.title}
                   </h1>
-                  
                   <div className="space-y-6">
                      <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest">Description</h3>
                      <p className="text-slate-500 font-medium leading-loose">
@@ -128,131 +169,163 @@ const ContentPage = ({ category, onBack }) => {
                   </div>
                 </div>
               </div>
-
-              {/* Sidebar: Up Next / Related */}
               <div className="space-y-6">
-                <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest mb-6 px-2">Up Next</h3>
-                {MOCK_VIDEOS.filter(v => v.id !== selectedVideo.id).map(video => (
-                  <div 
-                    key={video.id}
-                    onClick={() => setSelectedVideo(video)}
-                    className="flex gap-4 p-2 rounded-3xl hover:bg-slate-50 cursor-pointer transition-all group"
-                  >
-                    <div className="w-32 h-20 rounded-2xl overflow-hidden flex-shrink-0 relative">
-                       <img src={video.thumbnail} className="w-full h-full object-cover" alt="Thumb" />
-                       <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors" />
-                    </div>
-                    <div className="flex flex-col justify-center gap-1">
-                       <h4 className="text-[11px] font-black text-slate-900 leading-tight group-hover:text-sky-600 transition-colors">
-                          {video.title}
-                       </h4>
-                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                          {video.duration} Duration
-                       </span>
-                    </div>
-                  </div>
-                ))}
-                
-                {/* Back to Library Button */}
-                <button 
+                <button
                   onClick={() => setSelectedVideo(null)}
-                  className="w-full mt-8 p-6 rounded-[32px] border-2 border-dashed border-slate-200 text-slate-400 text-[10px] font-black uppercase tracking-widest hover:border-sky-500 hover:text-sky-600 transition-all"
+                  className="w-full p-6 rounded-[32px] border-2 border-dashed border-slate-200 text-slate-400 text-[10px] font-black uppercase tracking-widest hover:border-sky-500 hover:text-sky-600 transition-all"
                 >
                   Return to Library
                 </button>
               </div>
             </motion.div>
           ) : (
-            /* VIEW 2: VIDEO LIBRARY (Grid) */
-            <motion.div 
+            <motion.div
               key="library"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               className="space-y-16"
             >
-              {/* Featured / Hero Section */}
-              <section className="bg-slate-50 rounded-[50px] p-12 flex flex-col lg:flex-row items-center gap-12 border border-slate-100">
-                <div className="flex-grow space-y-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-sky-600 flex items-center justify-center text-white shadow-xl shadow-sky-200">
-                      <Play size={20} fill="currentColor" />
-                    </div>
-                    <span className="text-xs font-black text-slate-400 uppercase tracking-[0.3em]">Institutional Training</span>
-                  </div>
-                  <h1 className="text-6xl font-black text-slate-900 tracking-tighter leading-none mb-6">
-                    Video Library
-                  </h1>
-                  <p className="text-xl text-slate-500 font-medium leading-relaxed max-w-xl">
-                    Explore our collection of expert-led training sessions tailored for the {category} management framework.
-                  </p>
-                </div>
-                
-                {/* Document Card in Hero */}
-                <div className="w-full lg:w-96 bg-white rounded-[40px] p-8 shadow-xl shadow-slate-200/50 border border-slate-50">
-                   <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest mb-6">Associated Documents</h3>
-                   <div className="space-y-4">
-                      {[1, 2].map(i => (
-                        <div key={i} className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-transparent hover:border-sky-100 hover:bg-white transition-all cursor-pointer group">
-                           <div className="flex items-center gap-3">
-                              <FileText size={18} className="text-sky-500" />
-                              <span className="text-[10px] font-black text-slate-700 uppercase tracking-widest">Protocol_V{i}.pdf</span>
+              <section className="bg-slate-50 rounded-[50px] p-12 flex flex-col items-start gap-6 border border-slate-100">
+                <h1 className="text-6xl font-black text-slate-900 tracking-tighter leading-none mb-2">
+                  {category.title}
+                </h1>
+                <p className="text-xl text-slate-500 font-medium leading-relaxed max-w-xl">
+                  Explore training videos, photo galleries, and related resource documents for this category.
+                </p>
+              </section>
+
+              {resources.length === 0 && (
+                <p className="text-slate-400 font-bold uppercase tracking-widest text-center py-20">No resources uploaded yet.</p>
+              )}
+
+              {videos.length > 0 && (
+                <section className="space-y-8">
+                  <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                     <div className="w-1.5 h-6 bg-emerald-500 rounded-full" />
+                     Training Videos
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {videos.map(video => (
+                      <div
+                        key={video.id}
+                        onClick={() => setSelectedVideo(video)}
+                        className="group cursor-pointer"
+                      >
+                        <div className="aspect-video bg-slate-900 rounded-[32px] overflow-hidden relative mb-4 shadow-xl shadow-slate-200/20">
+                           <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
+                                 <Play size={20} className="text-white fill-white ml-1" />
+                              </div>
                            </div>
-                           <Download size={14} className="text-slate-300 group-hover:text-sky-500 transition-colors" />
                         </div>
-                      ))}
-                   </div>
-                </div>
-              </section>
+                        <div className="px-2 space-y-1">
+                          <h4 className="text-sm font-black text-slate-900 leading-tight group-hover:text-sky-600 transition-colors">
+                            {video.title}
+                          </h4>
+                          {video.location_name && (
+                            <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest block">
+                              {video.location_name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
 
-              {/* Video Grid */}
-              <section>
-                <div className="flex items-center justify-between mb-10 px-4">
-                   <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase tracking-widest text-sm">All Training Modules</h2>
-                   <div className="flex gap-2">
-                      {['Recent', 'Popular', 'Official'].map(cat => (
-                        <button key={cat} className="px-6 py-2 rounded-full border border-slate-100 text-[10px] font-black uppercase tracking-widest hover:border-sky-500 transition-all">
-                           {cat}
-                        </button>
-                      ))}
-                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-                  {MOCK_VIDEOS.map(video => (
-                    <div 
-                      key={video.id}
-                      onClick={() => setSelectedVideo(video)}
-                      className="group cursor-pointer"
-                    >
-                      <div className="aspect-video rounded-[32px] overflow-hidden relative mb-4 shadow-xl shadow-slate-200/20">
-                         <img 
-                           src={video.thumbnail} 
-                           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" 
-                           alt={video.title}
-                         />
-                         <div className="absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors" />
-                         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                            <div className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
-                               <Play size={20} className="text-white fill-white ml-1" />
+              {galleries.length > 0 && (
+                <section className="space-y-8 pt-8">
+                  <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                     <div className="w-1.5 h-6 bg-rose-500 rounded-full" />
+                     Photo Galleries
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {galleries.map(gallery => {
+                      const imgs = getGalleryImages(gallery);
+                      const previewUrl = imgs[0] || '';
+                      return (
+                        <div
+                          key={gallery.id}
+                          onClick={() => setSelectedGallery(gallery)}
+                          className="group cursor-pointer"
+                        >
+                          <div className="aspect-video bg-slate-900 rounded-[32px] overflow-hidden relative mb-4 shadow-xl shadow-slate-200/20 border border-slate-100 flex items-center justify-center">
+                            {previewUrl ? (
+                              <img
+                                src={fileUrl(previewUrl)}
+                                alt={gallery.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : (
+                              <div className="text-slate-500 text-xs font-bold uppercase font-sans">No Images</div>
+                            )}
+                            <div className="absolute top-4 right-4 bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-black uppercase text-white tracking-widest border border-white/10 shadow-sm font-sans">
+                              {imgs.length} Photos
                             </div>
-                         </div>
-                         <span className="absolute bottom-4 right-4 bg-black/80 backdrop-blur-md text-white text-[10px] font-black px-2 py-1 rounded-lg">
-                            {video.duration}
-                         </span>
+                          </div>
+                          <div className="px-2 space-y-1">
+                            <h4 className="text-sm font-black text-slate-900 leading-tight group-hover:text-rose-600 transition-colors font-sans">
+                              {gallery.title}
+                            </h4>
+                            {gallery.location_name && (
+                              <span className="text-[10px] font-black text-rose-500 uppercase tracking-widest block font-sans">
+                                {gallery.location_name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {documents.length > 0 && (
+                <section className="space-y-8 pt-8">
+                  <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                     <div className="w-1.5 h-6 bg-indigo-500 rounded-full" />
+                     Related Documents
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {documents.map(doc => (
+                      <div
+                        key={doc.id}
+                        onClick={() => window.open(fileUrl(doc.file_url), '_blank')}
+                        className="group bg-white border border-slate-200 hover:border-indigo-500 hover:shadow-lg rounded-[32px] p-6 flex flex-col justify-between gap-6 cursor-pointer transition-all font-sans"
+                      >
+                        <div className="flex gap-4 items-start">
+                          <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center shrink-0">
+                            <FileText size={24} />
+                          </div>
+                          <div className="space-y-1">
+                            <h4 className="text-sm font-black text-slate-900 leading-tight group-hover:text-indigo-600 transition-colors">
+                              {doc.title}
+                            </h4>
+                            <p className="text-xs text-slate-400 font-medium leading-relaxed line-clamp-2">
+                              {doc.description || 'No description provided.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-slate-50 pt-4 mt-auto">
+                          {doc.location_name ? (
+                            <span className="text-[9px] font-black text-indigo-500 uppercase tracking-wider">
+                              {doc.location_name}
+                            </span>
+                          ) : (
+                            <span />
+                          )}
+                          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-indigo-600 tracking-wider">
+                            <Download size={14} /> View File
+                          </div>
+                        </div>
                       </div>
-                      <div className="px-2 space-y-1">
-                        <h4 className="text-sm font-black text-slate-900 leading-tight group-hover:text-sky-600 transition-colors">
-                          {video.title}
-                        </h4>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                          {video.duration} Duration
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
+                    ))}
+                  </div>
+                </section>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
